@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daffodil Care | Notice Board</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/js/common.js"></script>
+</head>
+<body>
+  <!-- Header Navbar injected dynamically -->
+  <div id="header-navbar"></div>
+
+  <main class="app-container">
+    <div style="margin-bottom: 28px;">
+      <h1 style="font-size: 32px; font-weight: 800; color: var(--text-primary);">Notice Board</h1>
+      <p style="color: var(--text-secondary); margin-top: 4px;">
+        Stay updated with the latest community announcements, events, and circulars.
+      </p>
+    </div>
+
+    <div class="grid-main">
+      <!-- Left side: post notice (Admins only) -->
+      <section id="notice-post-container" class="flat-card" style="height: fit-content; display: none;">
+        <h2 style="font-size: 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
+          <i data-lucide="plus-circle" style="color: var(--accent-amber);"></i>
+          <span>Post New Notice</span>
+        </h2>
+
+        <form id="notice-form">
+          <div class="form-group">
+            <label class="form-label" for="notice-title">Notice Title</label>
+            <input
+              id="notice-title"
+              type="text"
+              required
+              class="form-input"
+              placeholder="e.g. Scheduled Painting Block A"
+            />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="notice-content">Message Content</label>
+            <textarea
+              id="notice-content"
+              required
+              class="form-textarea"
+              placeholder="Describe the notice details..."
+            ></textarea>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 10px; margin: 18px 0;">
+            <input
+              type="checkbox"
+              id="is-important"
+              style="width: 18px; height: 18px; accent-color: var(--accent-amber); cursor: pointer;"
+            />
+            <label for="is-important" style="font-size: 13px; font-weight: 600; color: var(--text-primary); cursor: pointer;">
+              Mark as Important (Pins & Emails Residents)
+            </label>
+          </div>
+
+          <button
+            type="submit"
+            id="submit-notice-btn"
+            class="btn btn-primary"
+            style="width: 100%; background-color: var(--accent-amber);"
+          >
+            <span>Broadcast Notice</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- Left side: info widget (Residents only) -->
+      <aside id="notice-info-widget" class="flat-card" style="height: fit-content; background-color: var(--accent-sage-light); border-color: rgba(92,112,87,0.3); display: none;">
+        <h2 style="font-size: 18px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+          <i data-lucide="megaphone" style="color: var(--accent-sage);"></i>
+          <span>Daffodil Broadcast</span>
+        </h2>
+        <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.4;">
+          Notifications flagged with <span style="color: var(--accent-amber); font-weight: 700;">IMPORTANT</span> are pinned to the top of your feed and dispatched directly to your registered email outbox.
+        </p>
+      </aside>
+
+      <!-- Right side: notices list feed -->
+      <section id="notices-feed" style="display: flex; flex-direction: column; gap: 20px;"></section>
+    </div>
+  </main>
+
+  <script>
+    // Called automatically by common.js when authentication completes
+    function initPage(user) {
+      if (user.role === 'ADMIN') {
+        document.getElementById('notice-post-container').style.display = 'block';
+      } else {
+        document.getElementById('notice-info-widget').style.display = 'block';
+      }
+
+      fetchNotices();
+    }
+
+    async function fetchNotices() {
+      try {
+        const res = await fetch('/api/notices');
+        if (!res.ok) return;
+
+        const notices = await res.json();
+        renderNotices(notices);
+      } catch (err) {
+        console.error('Fetch notices failed:', err);
+      }
+    }
+
+    function renderNotices(notices) {
+      const feed = document.getElementById('notices-feed');
+      feed.innerHTML = '';
+
+      if (notices.length === 0) {
+        feed.innerHTML = `
+          <div class="flat-card" style="text-align: center; padding: 60px 0; color: var(--text-secondary);">
+            <i data-lucide="bell" style="color: var(--text-muted); margin-bottom: 16px; width: 48px; height: 48px;"></i>
+            <h3>Notice Feed is Empty</h3>
+            <p style="font-size: 13px; margin-top: 4px; color: var(--text-muted);">There are no circulars posted by the administration yet.</p>
+          </div>
+        `;
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+        return;
+      }
+
+      notices.forEach(n => {
+        const card = document.createElement('div');
+        card.className = `flat-card notice-card ${n.isImportant ? 'pinned' : ''}`;
+        
+        card.innerHTML = `
+          ${n.isImportant ? '<span class="pinned-tag">Important Pinned</span>' : ''}
+          <h3 style="font-size: 20px; color: var(--text-primary);">${n.title}</h3>
+          <p style="font-size: 14px; color: var(--text-secondary); white-space: pre-wrap; line-height: 1.6; margin-top: 6px;">
+            ${n.content}
+          </p>
+          <div class="notice-meta" style="border-top: 1px solid var(--border-color); padding-top: 12px; margin-top: 8px;">
+            <div style="display: flex; align-items: center; gap: 4px;">
+              <i data-lucide="user" style="width: 12px; height: 12px;"></i>
+              <span>Posted by: <strong>${n.author?.name || 'Administrator'}</strong></span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 4px;">
+              <i data-lucide="calendar" style="width: 12px; height: 12px;"></i>
+              <span>${new Date(n.createdAt).toLocaleString()}</span>
+            </div>
+          </div>
+        `;
+        feed.appendChild(card);
+      });
+
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    }
+
+    // Submit new notice
+    document.getElementById('notice-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('notice-title').value;
+      const content = document.getElementById('notice-content').value;
+      const isImportant = document.getElementById('is-important').checked;
+
+      if (!title.trim() || !content.trim()) return;
+
+      const submitBtn = document.getElementById('submit-notice-btn');
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span>Broadcasting...</span>';
+
+      try {
+        const res = await fetch('/api/notices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, content, isImportant })
+        });
+
+        if (res.ok) {
+          // Reset form
+          document.getElementById('notice-title').value = '';
+          document.getElementById('notice-content').value = '';
+          document.getElementById('is-important').checked = false;
+
+          alert('Notice posted successfully!');
+          fetchNotices();
+        } else {
+          const data = await res.json();
+          alert(data.error || 'Failed to post notice.');
+        }
+      } catch (err) {
+        console.error('Post notice error:', err);
+        alert('Network error while posting notice.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>Broadcast Notice</span>';
+      }
+    });
+  </script>
+</body>
+</html>

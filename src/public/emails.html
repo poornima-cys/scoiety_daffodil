@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daffodil Care | Simulated Mailbox</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/js/common.js"></script>
+</head>
+<body>
+  <!-- Header Navbar injected dynamically -->
+  <div id="header-navbar"></div>
+
+  <main class="app-container">
+    <!-- Title header line -->
+    <div class="flex-between" style="margin-bottom: 24px;">
+      <div>
+        <h1 style="font-size: 32px; font-weight: 800; display: flex; align-items: center; gap: 10px; color: var(--text-primary);">
+          <i data-lucide="inbox" style="color: var(--accent-sage); width: 32px; height: 32px;"></i>
+          <span>Simulated Outbox</span>
+        </h1>
+        <p style="color: var(--text-secondary); margin-top: 4px;">
+          Verify automated transactional notifications triggered by database logs in real-time.
+        </p>
+      </div>
+      <button onclick="fetchEmails()" class="btn btn-secondary" style="padding: 8px 16px; font-size: 13px;">
+        <i data-lucide="refresh-cw" id="refresh-icon" style="width: 14px; height: 14px; margin-right: 4px;"></i>
+        <span>Refresh Inbox</span>
+      </button>
+    </div>
+
+    <!-- Mail client wrapper -->
+    <div id="mailbox-wrapper">
+      <div id="no-emails" class="flat-card" style="text-align: center; padding: 60px 0; color: var(--text-secondary); display: none;">
+        <i data-lucide="mail" style="color: var(--text-muted); margin-bottom: 16px; width: 48px; height: 48px;"></i>
+        <h3>Simulated Outbox is Empty</h3>
+        <p style="font-size: 13px; margin-top: 4px; color: var(--text-muted);">No email notifications have been triggered yet.</p>
+        <div style="
+          max-width: 460px;
+          margin: 18px auto 0;
+          padding: 12px 14px;
+          background-color: var(--bg-primary);
+          border: 1px solid var(--border-color);
+          border-radius: var(--radius-sm);
+          font-size: 12px;
+          color: var(--text-secondary);
+        ">
+          💡 <strong>How to trigger:</strong> Register a resident, file a complaint, or log in as admin to update ticket workflows or post notices. Checks here will show logs in real-time.
+        </div>
+      </div>
+
+      <div id="mailbox-layout-container" class="mailbox-layout" style="display: none;">
+        <!-- Left: Inbox List -->
+        <div class="mailbox-sidebar">
+          <div class="mailbox-header">
+            <div style="font-size: 13px; font-weight: 700; text-transform: uppercase; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
+              <i data-lucide="inbox" style="width: 14px; height: 14px;"></i>
+              <span>Inbox (<span id="inbox-count">0</span>)</span>
+            </div>
+          </div>
+          <div id="mailbox-list-pane" class="mailbox-list"></div>
+        </div>
+
+        <!-- Right: Message Content Reader -->
+        <div class="mailbox-content">
+          <div id="mail-reader-pane" style="height: 100%; display: flex; flex-direction: column; gap: 16px;">
+            <div class="mail-details-header">
+              <h2 id="mail-subject" style="font-size: 20px; color: var(--text-primary); margin-bottom: 12px;">Subject Line</h2>
+              <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-secondary);">
+                <div>From: <strong style="color: var(--accent-sage);">Society Auto-Notifier &lt;no-reply@society-maintenance.com&gt;</strong></div>
+                <div>To: <strong id="mail-to" style="color: var(--text-primary);">recipient@domain.com</strong></div>
+                <div>Date: <span id="mail-date">DATE</span></div>
+              </div>
+            </div>
+
+            <div id="mail-body" class="mail-body-display"></div>
+
+            <div style="
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              padding: 10px 14px;
+              background-color: var(--bg-primary);
+              border: 1px solid var(--border-color);
+              border-radius: var(--radius-sm);
+              font-size: 12px;
+              color: var(--text-secondary);
+            ">
+              <i data-lucide="alert-circle" style="color: var(--accent-sage); width: 14px; height: 14px; flex-shrink: 0;"></i>
+              <span>
+                Captured by Mongoose SentEmailLog collection. An SMTP server dispatch was also attempted if environmental parameters were set.
+              </span>
+            </div>
+          </div>
+
+          <div id="mail-empty-pane" style="display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); display: none;">
+            <i data-lucide="mail" style="width: 48px; height: 48px; margin-bottom: 10px;"></i>
+            <span>Select an email from the list to read it.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // State variables
+    let emails = [];
+    let activeEmailId = null;
+
+    // Called automatically by common.js when authentication completes
+    function initPage(user) {
+      fetchEmails();
+    }
+
+    async function fetchEmails() {
+      const refreshIcon = document.getElementById('refresh-icon');
+      if (refreshIcon) refreshIcon.classList.add('animate-spin');
+
+      try {
+        const res = await fetch('/api/dev/emails');
+        if (!res.ok) return;
+
+        emails = await res.json();
+        renderMailbox();
+      } catch (err) {
+        console.error('Fetch emails list error:', err);
+      } finally {
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+      }
+    }
+
+    function renderMailbox() {
+      const listEl = document.getElementById('mailbox-list-pane');
+      const countEl = document.getElementById('inbox-count');
+      const noEmails = document.getElementById('no-emails');
+      const layoutContainer = document.getElementById('mailbox-layout-container');
+
+      countEl.textContent = emails.length;
+
+      if (emails.length === 0) {
+        noEmails.style.display = 'block';
+        layoutContainer.style.display = 'none';
+        return;
+      }
+
+      noEmails.style.display = 'none';
+      layoutContainer.style.display = 'grid';
+      listEl.innerHTML = '';
+
+      emails.forEach(mail => {
+        const item = document.createElement('div');
+        item.className = `mail-item ${activeEmailId === mail._id ? 'active' : ''}`;
+        item.onclick = () => selectMail(mail._id);
+
+        item.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <span style="font-weight: 700; font-size: 13px; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px;">
+              ${mail.to}
+            </span>
+            <span style="font-size: 10px; color: var(--text-muted); margin-left: auto;">
+              ${new Date(mail.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          </div>
+          <div style="font-weight: 600; font-size: 12px; color: var(--text-secondary); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            ${mail.subject}
+          </div>
+          <div class="mail-body-preview">${mail.body}</div>
+        `;
+        listEl.appendChild(item);
+      });
+
+      // Auto select first email if none active
+      if (emails.length > 0 && !activeEmailId) {
+        selectMail(emails[0]._id);
+      }
+
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    }
+
+    function selectMail(id) {
+      activeEmailId = id;
+      const mail = emails.find(e => e._id === id);
+
+      const reader = document.getElementById('mail-reader-pane');
+      const empty = document.getElementById('mail-empty-pane');
+      
+      // Update list active states
+      const items = document.querySelectorAll('.mail-item');
+      items.forEach((item, idx) => {
+        if (emails[idx]?._id === id) {
+          item.classList.add('active');
+        } else {
+          item.classList.remove('active');
+        }
+      });
+
+      if (!mail) {
+        reader.style.display = 'none';
+        empty.style.display = 'flex';
+        return;
+      }
+
+      reader.style.display = 'flex';
+      empty.style.display = 'none';
+
+      document.getElementById('mail-subject').textContent = mail.subject;
+      document.getElementById('mail-to').textContent = mail.to;
+      document.getElementById('mail-date').textContent = new Date(mail.sentAt).toLocaleString();
+      document.getElementById('mail-body').textContent = mail.body;
+
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    }
+  </script>
+</body>
+</html>
